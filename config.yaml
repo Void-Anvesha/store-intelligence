@@ -1,0 +1,34 @@
+supabase:
+  url: ${SUPABASE_URL}
+  key: ${SUPABASE_KEY}
+  db_url: ${SUPABASE_DB_URL}
+
+redis:
+  url: ${REDIS_URL}
+
+detection:
+  model: yolov8n.pt
+  confidence_threshold: 0.5
+  fps_processing: 5
+  classes: [0]
+
+tracking:
+  reentry_window_minutes: 10
+  staff_dwell_hours: 3
+  cross_camera_merge_seconds: 30
+  occlusion_tolerance_frames: 5
+
+cameras:
+  CAM_1: {zone: 'Skincare',  has_entry_line: false}
+  CAM_2: {zone: 'Makeup',    has_entry_line: false}
+  CAM_3: {zone: 'Entry',     has_entry_line: true, entry_line_y: 0.75}
+  CAM_4: {zone: 'Stockroom', has_entry_line: false, staff_zone: true}
+  CAM_5: {zone: 'Checkout',  has_entry_line: false}
+
+anomaly:
+  crowd_spike_std_multiplier: 2.0
+  extended_dwell_minutes: 30
+  rapid_exit_minutes: 2
+  store_open_hour: 10
+  store_close_hour: 22
+  staff_overtime_hours: 9

@@ -1,0 +1,214 @@
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.9
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://redpanda:9092
+    ports:
+      - 9092:9092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      retries: 10
+
+  supabase:
+    image: postgres:15
+    container_name: supabase
+    command: ["postgres", "-c", "listen_addresses=*"]
+    environment:
+      POSTGRES_USER: ${SUPABASE_DB_USER}
+      POSTGRES_PASSWORD: ${SUPABASE_DB_PASSWORD}
+      POSTGRES_DB: ${SUPABASE_DB_NAME}
+    volumes:
+      - supabase_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    ports:
+      - 5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SUPABASE_DB_USER} -d ${SUPABASE_DB_NAME}" ]
+      interval: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
+    ports:
+      - 6379:6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+
+  api_gateway:
+    build:
+      context: .
+      dockerfile: services/api_gateway/Dockerfile
+    container_name: api_gateway
+    depends_on:
+      supabase:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    env_file: .env
+    ports:
+      - 8001:8000
+    volumes:
+      - ./services/api_gateway:/app
+      - ./shared:/app/shared:ro
+
+  video_ingestion:
+    build:
+      context: .
+      dockerfile: services/video_ingestion/Dockerfile
+    container_name: video_ingestion
+    restart: unless-stopped
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/video_ingestion:/app
+      - ./shared:/app/shared:ro
+      - ./models:/models
+      - ./footage:/footage:ro
+
+  detection:
+    build:
+      context: .
+      dockerfile: services/detection/Dockerfile
+    container_name: detection
+    restart: unless-stopped
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/detection:/app
+      - ./shared:/app/shared:ro
+      - ./models:/models
+
+  tracking:
+    build:
+      context: .
+      dockerfile: services/tracking/Dockerfile
+    container_name: tracking
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/tracking:/app
+      - ./shared:/app/shared:ro
+
+  event_processor:
+    build:
+      context: .
+      dockerfile: services/event_processor/Dockerfile
+    container_name: event_processor
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      supabase:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/event_processor:/app
+      - ./shared:/app/shared:ro
+
+  analytics:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    container_name: analytics
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      supabase:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/analytics:/app
+      - ./shared:/app/shared:ro
+
+  alerting:
+    build:
+      context: .
+      dockerfile: services/alerting/Dockerfile
+    container_name: alerting
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      supabase:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./services/alerting:/app
+      - ./shared:/app/shared:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - 9090:9090
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - 3000:3000
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: nginx
+    ports:
+      - 80:80
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api_gateway
+      - frontend
+
+  frontend:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+      args:
+        VITE_API_ROOT: http://localhost:8001/api/v1
+    container_name: frontend
+    ports:
+      - 3001:3000
+
+volumes:
+  supabase_data:

@@ -1,0 +1,46 @@
+{
+  "id": null,
+  "uid": "purplle-store-intelligence",
+  "title": "Store Intelligence Overview",
+  "timezone": "browser",
+  "schemaVersion": 36,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "API Requests",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(api_requests_total[1m]))",
+          "legendFormat": "requests/s"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Detection Events",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(detection_events_total[1m]))",
+          "legendFormat": "detections/s"
+        }
+      ]
+    },
+    {
+      "type": "graph",
+      "title": "Analytics Records Stored",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(analytics_records_stored_total[5m]))",
+          "legendFormat": "analytics/s"
+        }
+      ]
+    }
+  ],
+  "templating": { "list": [] },
+  "annotations": { "list": [] }
+}

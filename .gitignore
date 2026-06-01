@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.sqlite3
+.env
+.env.local
+.venv/
+node_modules/
+dist/
+build/
+coverage/
+*.log
+footage/
+.DS_Store
+.idea/
+.vscode/
+
+# Docker
+docker-compose.override.yml
+**/Dockerfile.*
+
+# VS Code
+.history/
+
+# Generated
+frontend/.next/
+frontend/out/

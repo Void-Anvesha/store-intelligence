@@ -27,3 +27,8 @@ docker-compose.override.yml
 # Generated
 frontend/.next/
 frontend/out/
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
